@@ -17,19 +17,45 @@ function Reveal({ children, className = '', delay = 0, paused }) {
   return <motion.div className={className} initial={paused ? false : { opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.08 }} transition={{ duration: paused ? 0 : 0.55, delay, ease: [0.22, 1, 0.36, 1] }}>{children}</motion.div>;
 }
 
-function ProjectDialog({ project, onClose }) {
+function ProjectDialog({ project, onClose, paused }) {
   const ref = useRef(null);
+  const [closing, setClosing] = useState(false);
   useEffect(() => {
-    if (!project) return;
     ref.current.showModal();
-    const previous = document.body.style.overflow;
+    const root = document.documentElement;
+    const previousRootOverflow = root.style.overflow;
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousPadding = document.body.style.paddingRight;
+    const scrollbarWidth = window.innerWidth - root.clientWidth;
+    document.body.style.paddingRight = `${parseFloat(getComputedStyle(document.body).paddingRight) + scrollbarWidth}px`;
+    root.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = previous; };
+    return () => {
+      root.style.overflow = previousRootOverflow;
+      document.body.style.overflow = previousBodyOverflow;
+      document.body.style.paddingRight = previousPadding;
+    };
   }, [project]);
-  if (!project) return null;
-  return <dialog ref={ref} className="project-dialog" aria-labelledby="project-dialog-title" onClose={onClose} onClick={event => { if (event.target === event.currentTarget) ref.current.close(); }}>
+  function requestClose() {
+    if (paused) ref.current.close();
+    else setClosing(true);
+  }
+  return <motion.dialog
+    ref={ref}
+    className="project-dialog"
+    aria-labelledby="project-dialog-title"
+    data-closing={closing}
+    data-static={paused}
+    initial={paused ? false : { opacity: 0, scale: 0.96, y: 24 }}
+    animate={closing ? { opacity: 0, scale: 0.97, y: 16 } : { opacity: 1, scale: 1, y: 0 }}
+    transition={{ duration: paused ? 0 : closing ? 0.18 : 0.32, ease: [0.22, 1, 0.36, 1] }}
+    onAnimationComplete={() => { if (closing) ref.current?.close(); }}
+    onCancel={event => { event.preventDefault(); requestClose(); }}
+    onClose={onClose}
+    onClick={event => { if (event.target === event.currentTarget) requestClose(); }}
+  >
     <div className="dialog-body">
-      <div className="dialog-top"><span className="eyebrow">{project.category} / {project.date}</span><button autoFocus className="icon-button" aria-label="Close project details" onClick={() => ref.current.close()}><X size={21}/></button></div>
+      <div className="dialog-top"><span className="eyebrow">{project.category} / {project.date}</span><button autoFocus className="icon-button" aria-label="Close project details" onClick={requestClose}><X size={21}/></button></div>
       <h2 id="project-dialog-title">{project.fullName || project.name}</h2>
       <p className="dialog-lead">{project.overview}</p>
       <div className="dialog-visual"><ProjectVisual kind={project.id}/><span className="concept-label">Concept visual</span></div>
@@ -38,7 +64,7 @@ function ProjectDialog({ project, onClose }) {
       {project.note && <p className="research-note">{project.note}</p>}
       <a className="button button-lime" href={project.github} target="_blank" rel="noreferrer"><Github size={18}/> Explore the source</a>
     </div>
-  </dialog>;
+  </motion.dialog>;
 }
 
 function App() {
@@ -140,7 +166,7 @@ function App() {
     </main>
 
     <footer className="footer wrap"><a href="#home" className="footer-name">Sreenivasulu Dasari<span>© {new Date().getFullYear()}</span></a><p>Built with curiosity. Made to keep evolving.</p><button className="motion-toggle" onClick={() => setManualPause(!manualPause)} disabled={Boolean(reducedMotion)} aria-pressed={paused} aria-label={reducedMotion ? 'Reduced motion enabled by your device' : manualPause ? 'Resume animations' : 'Pause animations'}>{paused ? <Play size={14}/> : <Pause size={14}/>} {reducedMotion ? 'Reduced motion' : manualPause ? 'Motion off' : 'Motion on'}</button></footer>
-    <ProjectDialog project={selected} onClose={() => setSelected(null)}/>
+    {selected && <ProjectDialog key={selected.id} project={selected} paused={paused} onClose={() => setSelected(null)}/>}
   </MotionConfig>;
 }
 
