@@ -5,7 +5,7 @@ import { Github, Linkedin, Mail, Download, Copy, Check, X, Code2, Layers3, Spark
 import SpotlightCard from './components/reactbits/SpotlightCard.jsx';
 import Magnet from './components/reactbits/Magnet.jsx';
 import DecryptedText from './components/reactbits/DecryptedText.jsx';
-import NeuralSculpture from './components/NeuralSculpture.jsx';
+import PixelPortrait from './components/PixelPortrait.jsx';
 import ProjectVisual from './components/ProjectVisual.jsx';
 import Navigation from './components/Navigation.jsx';
 import { profile, projects, skillGroups, education, coursework, filterProjects } from './content.js';
@@ -149,7 +149,7 @@ function App() {
             <div className="hero-actions"><Magnet padding={24} magnetStrength={5} maxOffset={6} disabled={paused}><a className="button button-lime" href="#work">Explore my work <Layers3 size={18}/></a></Magnet><a className="button button-outline" href={profile.resume} download><Download size={18}/> Résumé</a></div>
             <div className="hero-socials"><a href={profile.github} target="_blank" rel="noreferrer"><Github size={17}/> GitHub</a><span className="social-divider"/><a href={profile.linkedin} target="_blank" rel="noreferrer"><Linkedin size={17}/> LinkedIn</a><span className="hero-location"><GraduationCap size={15}/> AI & ML · Mohan Babu University</span></div>
           </div>
-          <div className="hero-art"><div className="art-topline"><span>LOGIC MEETS CURIOSITY</span><Sparkles size={16}/></div><NeuralSculpture paused={paused}/><div className="art-caption"><span>Always learning. Always building.</span><span className="tiny-plus" aria-hidden="true">+</span></div></div>
+          <div className="hero-art"><div className="art-topline"><span>LOGIC MEETS CURIOSITY</span><Sparkles size={16}/></div><PixelPortrait src="/images/sreenivasulu-dasari.png" paused={paused}/><div className="art-caption"><span>Always learning. Always building.</span><span className="tiny-plus" aria-hidden="true">+</span></div></div>
         </div>
         <div className="hero-bottom"><span className="hero-footnote">A little engineering.<br/><span>A lot of possibility.</span></span><div className="hero-proof"><span><strong>9.35</strong> B.Tech CGPA</span><span><strong>3</strong> Featured projects</span><span><strong>AI + Web</strong> One curious mind</span></div><a href="#work" className="scroll-link">Scroll to explore <span className="scroll-track" aria-hidden="true"><i/></span></a></div>
       </section>
