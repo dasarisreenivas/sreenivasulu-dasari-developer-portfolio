@@ -1,0 +1,38 @@
+{
+  "library": "React Bits",
+  "author": "David Haz",
+  "license": "MIT + Commons Clause License Condition v1.0",
+  "retrieved": "2026-12-01",
+  "files": [
+    {
+      "file": "SpotlightCard.jsx",
+      "url": "https://raw.githubusercontent.com/DavidHDev/react-bits/main/src/content/Components/SpotlightCard/SpotlightCard.jsx",
+      "sha256": "e0b91ba07c173c98b87b44ec451d0243fe0a3edc67864e2779ad8507d455af67",
+      "bytes": 10294
+    },
+    {
+      "file": "SpotlightCard.css",
+      "url": "https://raw.githubusercontent.com/DavidHDev/react-bits/main/src/content/Components/SpotlightCard/SpotlightCard.css",
+      "sha256": "b646b7da4bb46f0a4d819d0af275804c49a845a5c2dc848700aaf9282db13a92",
+      "bytes": 980
+    },
+    {
+      "file": "Magnet.jsx",
+      "url": "https://raw.githubusercontent.com/DavidHDev/react-bits/main/src/content/Animations/Magnet/Magnet.jsx",
+      "sha256": "f1651ba9a8470ba8f7ba9a90edd0fe3ad44d15016279203558a1e6e2672e5425",
+      "bytes": 7714
+    },
+    {
+      "file": "DecryptedText.jsx",
+      "url": "https://raw.githubusercontent.com/DavidHDev/react-bits/main/src/content/TextAnimations/DecryptedText/DecryptedText.jsx",
+      "sha256": "6ea64cddaff8c725ad0939a14e0d1b57a759355f88af1bdffc05a56385a79d5c",
+      "bytes": 18368
+    },
+    {
+      "file": "REACT_BITS_LICENSE.md",
+      "url": "https://raw.githubusercontent.com/DavidHDev/react-bits/main/LICENSE.md",
+      "sha256": "4bdd1fa59a6b7d5954bc3b213dbc34e455c635a94bbcecf9293553797d0fad02",
+      "bytes": 2060
+    }
+  ]
+}
