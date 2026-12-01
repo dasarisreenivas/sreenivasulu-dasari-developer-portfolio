@@ -148,7 +148,7 @@ function App() {
   const [heroStage, setHeroStage] = useState(() => {
     const atHome = !window.location.hash || window.location.hash === '#home';
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    return atHome && !reduced && window.scrollY <= 24 ? 'assembling' : 'ready';
+    return atHome && !reduced && window.scrollY <= 24 ? 'backdrop' : 'ready';
   });
   const [category, setCategory] = useState('All work');
   const [selected, setSelected] = useState(null);
@@ -172,7 +172,7 @@ function App() {
   const visibleProjects = filterProjects(category);
   return <MotionConfig reducedMotion="user">
     <a href="#main" className="skip-link">Skip to content</a>
-    <Navigation paused={paused} visible={heroStage !== 'assembling'}/>
+    <Navigation paused={paused} visible={heroStage === 'settling' || heroStage === 'ready'}/>
 
     <main id="main">
       <Hero paused={paused} stage={heroStage} onStageChange={setHeroStage}/>

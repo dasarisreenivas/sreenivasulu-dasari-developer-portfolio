@@ -2,7 +2,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { motion } from 'motion/react';
 import { Download, Github, GraduationCap, Layers3, Linkedin, Sparkles, X } from 'lucide-react';
 import Magnet from './reactbits/Magnet.jsx';
-import DecryptedText from './reactbits/DecryptedText.jsx';
 import PixelPortrait from './PixelPortrait.jsx';
 import { profile } from '../content.js';
 import './Hero.css';
@@ -12,8 +11,7 @@ export default function Hero({ paused, stage, onStageChange }) {
   const portraitSlot = useRef(null);
   const [center, setCenter] = useState(null);
   const skip = useCallback(() => onStageChange('ready'), [onStageChange]);
-  const centered = stage === 'assembling' || stage === 'revealing';
-  const showCopy = stage !== 'assembling';
+  const centered = stage === 'backdrop' || stage === 'assembling';
   const settled = stage === 'ready';
 
   useLayoutEffect(() => {
@@ -51,29 +49,32 @@ export default function Hero({ paused, stage, onStageChange }) {
   }, [settled, skip]);
 
   useEffect(() => {
+    if (stage === 'backdrop' && center) {
+      const backdrop = setTimeout(() => onStageChange(current => current === 'backdrop' ? 'assembling' : current), 650);
+      return () => clearTimeout(backdrop);
+    }
     if (stage === 'assembling') {
       const fallback = setTimeout(skip, 6000);
       return () => clearTimeout(fallback);
     }
-    if (stage === 'revealing') {
-      const reveal = setTimeout(() => onStageChange(current => current === 'revealing' ? 'settling' : current), 550);
-      return () => clearTimeout(reveal);
-    }
-  }, [stage, skip, onStageChange]);
+  }, [stage, center, skip, onStageChange]);
 
   const portraitComplete = useCallback(({ animated }) => {
-    onStageChange(current => current === 'assembling' ? (animated ? 'revealing' : 'ready') : current);
+    onStageChange(current => current === 'backdrop' || current === 'assembling' ? (animated ? 'settling' : 'ready') : current);
   }, [onStageChange]);
-  const travel = { duration: stage === 'settling' ? 0.85 : 0, ease: [0.22, 1, 0.36, 1] };
+  const ease = [0.4, 0, 0.2, 1];
+  const travel = { duration: stage === 'settling' ? 1.2 : 0, ease };
+  const blend = { duration: settled ? 0 : stage === 'settling' ? 1.2 : 0.65, ease };
 
   return <section className="hero wrap" id="home" data-intro-stage={stage}>
     {!settled && <button className="hero-skip" onClick={skip}>Skip intro <X size={15}/></button>}
     <div className="hero-main">
       <div className="hero-copy-slot" ref={copySlot}>
         <motion.div className="hero-copy" initial={false} inert={!settled}
-          animate={{ x: centered ? center?.copy.x || 0 : 0, y: centered ? center?.copy.y || 0 : 0, opacity: showCopy ? 1 : 0 }}
-          transition={{ x: travel, y: travel, opacity: { duration: settled ? 0 : 0.45 } }}>
-          <div className="hero-eyebrow"><span className="small-spark" aria-hidden="true">✳</span>{paused || !showCopy ? <span>ASPIRING AI & FULL STACK DEVELOPER</span> : <DecryptedText text="ASPIRING AI & FULL STACK DEVELOPER" animateOn="view" speed={28} maxIterations={6} characters="ABCDEFGHIJKLMNOPQRSTUVWXYZ"/>}</div>
+          animate={{ x: centered ? center?.copy.x || 0 : 0, y: centered ? center?.copy.y || 0 : 0, opacity: !center && !settled ? 0 : stage === 'assembling' ? 0.18 : 1, scale: stage === 'assembling' ? 0.98 : 1 }}
+          transition={{ x: travel, y: travel, opacity: blend, scale: blend }}
+          onAnimationComplete={() => { if (stage === 'settling') onStageChange(current => current === 'settling' ? 'ready' : current); }}>
+          <div className="hero-eyebrow"><span className="small-spark" aria-hidden="true">✳</span><span>ASPIRING AI & FULL STACK DEVELOPER</span></div>
           <h1>Building things<br/>that <span className="hero-think">think<span className="lime-period">.</span></span></h1>
           <p className="hero-intro">Hey, I’m <strong>Sreenivasulu Dasari.</strong><br/>I connect full stack engineering with AI to turn<br className="desktop-break"/> complex problems into useful experiences.</p>
           <div className="hero-actions"><Magnet padding={24} magnetStrength={5} maxOffset={6} disabled={paused || !settled}><a className="button button-lime" href="#work">Explore my work <Layers3 size={18}/></a></Magnet><a className="button button-outline" href={profile.resume} download><Download size={19}/> Résumé</a></div>
@@ -84,10 +85,9 @@ export default function Hero({ paused, stage, onStageChange }) {
         <div className="art-topline hero-detail"><span>LOGIC MEETS CURIOSITY</span><Sparkles size={16}/></div>
         <div className="hero-portrait-slot" ref={portraitSlot}>
           <motion.div className="hero-portrait-motion" initial={false}
-            animate={{ x: centered ? center?.portrait.x || 0 : 0, y: centered ? center?.portrait.y || 0 : 0, opacity: !center && !settled ? 0 : stage === 'revealing' ? 0.2 : 1 }}
-            transition={{ x: travel, y: travel, opacity: { duration: settled ? 0 : stage === 'settling' ? 0.85 : 0.35 } }}
-            onAnimationComplete={() => { if (stage === 'settling') onStageChange('ready'); }}>
-            <PixelPortrait src="/images/sreenivasulu-dasari-cutout.png" paused={paused || settled} waitForView={false} onComplete={portraitComplete}/>
+            animate={{ x: centered ? center?.portrait.x || 0 : 0, y: centered ? center?.portrait.y || 0 : 0, opacity: !center && !settled ? 0 : 1 }}
+            transition={{ x: travel, y: travel, opacity: { duration: 0 } }}>
+            <PixelPortrait src="/images/sreenivasulu-dasari-cutout.png" paused={paused || settled} active={Boolean(center) && stage !== 'backdrop'} waitForView={false} onComplete={portraitComplete}/>
           </motion.div>
         </div>
         <div className="art-caption hero-detail"><span>Always learning. Always building.</span><span className="tiny-plus" aria-hidden="true">+</span></div>

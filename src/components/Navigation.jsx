@@ -76,7 +76,7 @@ export default function Navigation({ paused, visible = true }) {
   }, [menuOpen]);
 
   return <>
-    <motion.header className="folio-nav" data-scrolled={scrolled} inert={!visible} aria-hidden={!visible} initial={paused ? false : { opacity: 0, y: -18 }} animate={{ opacity: visible ? 1 : 0, y: visible ? 0 : -18 }} transition={{ duration: paused ? 0 : 0.5 }}>
+    <motion.header className="folio-nav" data-scrolled={scrolled} inert={!visible} aria-hidden={!visible} initial={paused ? false : { opacity: 0, y: -18 }} animate={{ opacity: visible ? 1 : 0, y: visible ? 0 : -18 }} transition={{ duration: paused ? 0 : 0.9, ease: [0.4, 0, 0.2, 1] }}>
       <div className="folio-nav-inner">
         <a ref={brand} className="nav-identity" href="#home" aria-label="Sreenivasulu Dasari, home">
           <span className="nav-mark-wrap"><NavigationMark/></span>

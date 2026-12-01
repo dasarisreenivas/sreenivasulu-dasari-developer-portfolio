@@ -1,19 +1,15 @@
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import './PixelPortrait.css';
 
-export default function PixelPortrait({ src, paused = false, waitForView = true, onComplete }) {
+export default function PixelPortrait({ src, paused = false, active = true, waitForView = true, onComplete }) {
   const rootRef = useRef(null);
   const imageRef = useRef(null);
   const canvasRef = useRef(null);
   const finishedSource = useRef(null);
-  const pausedRef = useRef(paused);
-  const waitForViewRef = useRef(waitForView);
-  const onCompleteRef = useRef(onComplete);
-  const finishRef = useRef(() => {});
-  const startRef = useRef(() => {});
-  pausedRef.current = paused;
-  waitForViewRef.current = waitForView;
-  onCompleteRef.current = onComplete;
+  const propsRef = useRef({ paused, active, waitForView, onComplete });
+  const playbackRef = useRef(() => {});
+  propsRef.current = { paused, active, waitForView, onComplete };
 
   useEffect(() => {
     const root = rootRef.current;
@@ -23,7 +19,7 @@ export default function PixelPortrait({ src, paused = false, waitForView = true,
     let context, sheetContext;
     try {
       context = canvas.getContext('2d');
-      sheetContext = sheet.getContext('2d');
+      sheetContext = sheet.getContext('2d', { willReadFrequently: true });
     } catch { /* The native photo remains the fallback when canvas is unavailable. */ }
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     let frame = 0;
@@ -35,13 +31,22 @@ export default function PixelPortrait({ src, paused = false, waitForView = true,
     let visible = !('IntersectionObserver' in window);
     let width = 0;
     let height = 0;
+    let viewWidth = 0;
+    let viewHeight = 0;
     let dpr = 1;
     let progress = 0;
     let startTime = 0;
     let tiles = [];
+    const smooth = value => value * value * value * (value * (value * 6 - 15) + 10);
+    const clamp = value => Math.max(0, Math.min(1, value));
+    const random = (index, salt) => {
+      const value = Math.sin(index * 127.1 + salt * 311.7) * 43758.5453;
+      return value - Math.floor(value);
+    };
 
     image.style.opacity = '0';
     canvas.hidden = true;
+    canvas.style.opacity = '0';
 
     function finish(reason) {
       if (!ready || disposed || finished) return;
@@ -50,31 +55,45 @@ export default function PixelPortrait({ src, paused = false, waitForView = true,
       finished = true;
       image.style.opacity = '1';
       canvas.hidden = true;
+      canvas.style.opacity = '0';
       if (finishedSource.current !== src) {
         finishedSource.current = src;
-        onCompleteRef.current?.({ animated: reason === 'assembled', reason });
+        propsRef.current.onComplete?.({ animated: reason === 'assembled', reason });
       }
     }
-    finishRef.current = finish;
 
     function draw(amount) {
       if (!context || !width || !height) return;
-      context.clearRect(0, 0, width, height);
-      if (amount >= 0.98) {
-        context.drawImage(sheet, 0, 0, sheet.width, sheet.height, 0, 0, width, height);
+      const target = root.getBoundingClientRect();
+      const scaleX = target.width / width;
+      const scaleY = target.height / height;
+      const fullViewport = !propsRef.current.waitForView;
+      context.clearRect(0, 0, viewWidth, viewHeight);
+      canvas.style.opacity = String(smooth(clamp(amount / 0.07)));
+      // All tiles are stationary now; paint the same masked photo without tile sampling seams.
+      if (amount >= 0.88) {
+        context.drawImage(sheet, 0, 0, sheet.width, sheet.height, target.left, target.top, target.width, target.height);
         return;
       }
       for (const tile of tiles) {
-        const local = Math.max(0, Math.min(1, (amount - tile.delay) / tile.duration));
-        const ease = 1 - Math.pow(1 - local, 3);
-        const arc = Math.sin(local * Math.PI);
+        const local = clamp((amount - tile.delay) / tile.duration);
+        const ease = smooth(local);
+        const endX = target.left + (tile.x + tile.w / 2) * scaleX;
+        const endY = target.top + (tile.y + tile.h / 2) * scaleY;
+        const fromX = fullViewport ? tile.u * viewWidth : target.left + tile.u * target.width;
+        const fromY = fullViewport ? tile.v * viewHeight : target.top + tile.v * target.height;
+        const dx = endX - fromX;
+        const dy = endY - fromY;
+        const controlX = (fromX + endX) / 2 - dy * tile.bend;
+        const controlY = (fromY + endY) / 2 + dx * tile.bend;
+        const remaining = 1 - ease;
+        const x = remaining * remaining * fromX + 2 * remaining * ease * controlX + ease * ease * endX;
+        const y = remaining * remaining * fromY + 2 * remaining * ease * controlY + ease * ease * endY;
         const scale = tile.scale + (1 - tile.scale) * ease;
-        const x = tile.x + tile.w / 2 + tile.dx * (1 - ease) + tile.curve * arc;
-        const y = tile.y + tile.h / 2 + tile.dy * (1 - ease) - tile.curve * 0.6 * arc;
         context.save();
         context.translate(x, y);
-        context.rotate(tile.rotation * (1 - ease));
-        context.scale(scale, scale);
+        context.rotate(tile.rotation * remaining);
+        context.scale(scale * scaleX, scale * scaleY);
         context.drawImage(sheet, tile.x * dpr, tile.y * dpr, tile.w * dpr, tile.h * dpr,
           -tile.w / 2, -tile.h / 2, tile.w, tile.h);
         context.restore();
@@ -84,68 +103,103 @@ export default function PixelPortrait({ src, paused = false, waitForView = true,
     function tick(now) {
       frame = 0;
       if (disposed || finished) return;
-      if (pausedRef.current) { finish('paused'); return; }
+      if (propsRef.current.paused) { finish('paused'); return; }
       if (reduced.matches) { finish('reduced-motion'); return; }
-      progress = Math.min(1, (now - startTime) / 1000);
+      if (!propsRef.current.active) { canvas.hidden = true; image.style.opacity = '0'; return; }
+      progress = Math.min(1, (now - startTime) / 1150);
       try { draw(progress); } catch { finish('canvas-error'); return; }
       if (progress === 1) finish('assembled');
       else frame = requestAnimationFrame(tick);
     }
 
     function start() {
-      if (!ready || (waitForViewRef.current && !visible) || !width || !height || started || finished || disposed) return;
+      if (!ready || !propsRef.current.active || (propsRef.current.waitForView && !visible && !started)
+        || !width || !height || frame || finished || disposed) return;
       started = true;
       intersection?.disconnect();
-      startTime = performance.now();
+      startTime = performance.now() - progress * 1150;
+      canvas.hidden = false;
       frame = requestAnimationFrame(tick);
     }
-    startRef.current = start;
+
+    function playback() {
+      if (propsRef.current.paused) { finish('paused'); return; }
+      if (reduced.matches) { finish('reduced-motion'); return; }
+      if (!propsRef.current.active && !finished) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+        canvas.hidden = true;
+        image.style.opacity = '0';
+      } else start();
+    }
+    playbackRef.current = playback;
 
     function resize() {
       if (finished) return;
       width = root.clientWidth;
       height = root.clientHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = sheet.width = Math.round(width * dpr);
-      canvas.height = sheet.height = Math.round(height * dpr);
+      viewWidth = document.documentElement.clientWidth || window.innerWidth;
+      viewHeight = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(3_000_000 / Math.max(1, viewWidth * viewHeight)));
+      canvas.width = Math.round(viewWidth * dpr);
+      canvas.height = Math.round(viewHeight * dpr);
+      canvas.style.width = `${viewWidth}px`;
+      canvas.style.height = `${viewHeight}px`;
+      sheet.width = Math.round(width * dpr);
+      sheet.height = Math.round(height * dpr);
       context?.setTransform(dpr, 0, 0, dpr, 0, 0);
       sheetContext?.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (!ready || !context || !sheetContext || !width || !height) return;
       try {
-        // Match the native image's 5% side inset, 3% vertical inset, and bottom-aligned contain fit.
+        // Match the native image's contain fit and the root's bottom fade before cutting the tiles.
         const fit = Math.min(width * 0.9 / image.naturalWidth, height * 0.94 / image.naturalHeight);
         const photoWidth = image.naturalWidth * fit;
         const photoHeight = image.naturalHeight * fit;
         sheetContext.drawImage(image, (width - photoWidth) / 2, height * 0.97 - photoHeight, photoWidth, photoHeight);
+        const mask = sheetContext.createLinearGradient(0, 0, 0, height);
+        mask.addColorStop(0, '#000');
+        mask.addColorStop(0.87, '#000');
+        mask.addColorStop(1, 'transparent');
+        sheetContext.save();
+        sheetContext.globalCompositeOperation = 'destination-in';
+        sheetContext.fillStyle = mask;
+        sheetContext.fillRect(0, 0, width, height);
+        sheetContext.restore();
+        const pixels = sheetContext.getImageData(0, 0, sheet.width, sheet.height).data;
         const cell = width / 18;
         const rows = Math.ceil(height / cell);
-        const random = (index, salt) => {
-          const value = Math.sin(index * 127.1 + salt * 311.7) * 43758.5453;
-          return value - Math.floor(value);
-        };
-        tiles = Array.from({ length: 18 * rows }, (_, index) => {
-          const x = (index % 18) * cell;
-          const y = Math.floor(index / 18) * cell;
-          const h = Math.min(cell, height - y);
-          let fromX = width * (0.03 + random(index, 1) * 0.94);
-          const fromY = height * (0.03 + random(index, 2) * 0.94);
-          if (Math.hypot(fromX - x - cell / 2, fromY - y - h / 2) < width * 0.25) {
-            fromX = fromX < width / 2 ? width * 0.9 : width * 0.1;
+        tiles = [];
+        for (let row = 0; row < rows; row++) {
+          for (let col = 0; col < 18; col++) {
+            const left = Math.round(col * cell * dpr);
+            const top = Math.round(row * cell * dpr);
+            const right = Math.min(sheet.width, Math.round((col + 1) * cell * dpr));
+            const bottom = Math.min(sheet.height, Math.round((row + 1) * cell * dpr));
+            let hasPixels = false;
+            for (let y = top; y < bottom && !hasPixels; y += 2) {
+              for (let x = left; x < right; x += 2) {
+                if (pixels[(y * sheet.width + x) * 4 + 3] > 8) { hasPixels = true; break; }
+              }
+            }
+            if (!hasPixels) continue;
+            const index = tiles.length;
+            const r = random(index, 1);
+            const s = random(index, 2);
+            const anchors = [[0, 0], [1, 0], [0, 1], [1, 1], [r, 0], [r, 1], [0, s], [1, s]];
+            const edge = anchors[index % 12];
+            const u = edge ? 0.06 + edge[0] * 0.88 + (r - 0.5) * 0.06 : ((index % 9) + r) / 9;
+            const v = edge ? 0.06 + edge[1] * 0.88 + (s - 0.5) * 0.06 : ((Math.floor(index / 9) % 7) + s) / 7;
+            tiles.push({
+              x: left / dpr, y: top / dpr, w: (right - left) / dpr, h: (bottom - top) / dpr,
+              u, v, rotation: (random(index, 3) - 0.5) * 0.7,
+              scale: 0.6 + random(index, 4) * 0.3,
+              bend: (random(index, 5) - 0.5) * 0.32,
+              delay: random(index, 6) * 0.1,
+              duration: 0.73 + random(index, 7) * 0.05,
+            });
           }
-          const dx = fromX - x - cell / 2;
-          const dy = fromY - y - h / 2;
-          const distance = Math.hypot(dx, dy);
-          const limit = Math.min(1, width * 0.7 / distance);
-          return {
-            x, y, w: cell, h, dx: dx * limit, dy: dy * limit,
-            rotation: (random(index, 3) - 0.5) * 1.35,
-            scale: 0.55 + random(index, 4) * 0.5,
-            curve: (random(index, 5) - 0.5) * width * 0.16,
-            delay: 0.04 + random(index, 6) * 0.22,
-            duration: 0.65 + random(index, 7) * 0.07,
-          };
-        });
-        draw(progress);
+        }
+        if (started && propsRef.current.active) draw(progress);
         start();
       } catch { finish('canvas-error'); }
     }
@@ -157,29 +211,23 @@ export default function PixelPortrait({ src, paused = false, waitForView = true,
       if (disposed) return;
       ready = true;
       if (finishedSource.current === src) { finish('already-complete'); return; }
-      if (pausedRef.current) { finish('paused'); return; }
+      if (propsRef.current.paused) { finish('paused'); return; }
       if (reduced.matches) { finish('reduced-motion'); return; }
       if (!context || !sheetContext) { finish('canvas-unavailable'); return; }
       resize();
-      if (finished) return;
-      // Keep the complete photo invisible until every transparent tile has landed.
-      canvas.hidden = false;
-      start();
     }
 
     function preferenceChange() {
       if (reduced.matches) finish('reduced-motion');
     }
-    function error() {
-      ready = true;
-      finish('image-error');
-    }
+    function error() { ready = true; finish('image-error'); }
     const intersection = 'IntersectionObserver' in window
       ? new IntersectionObserver(([entry]) => { visible = entry.isIntersecting && entry.intersectionRatio >= 0.4; start(); }, { threshold: 0.4 })
       : null;
     intersection?.observe(root);
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(root);
+    window.addEventListener('resize', resize);
     image.addEventListener('load', load);
     image.addEventListener('error', error);
     reduced.addEventListener('change', preferenceChange);
@@ -188,25 +236,27 @@ export default function PixelPortrait({ src, paused = false, waitForView = true,
     return () => {
       disposed = true;
       cancelAnimationFrame(frame);
+      canvas.hidden = true;
       resizeObserver.disconnect();
       intersection?.disconnect();
+      window.removeEventListener('resize', resize);
       image.removeEventListener('load', load);
       image.removeEventListener('error', error);
       reduced.removeEventListener('change', preferenceChange);
-      finishRef.current = () => {};
-      startRef.current = () => {};
+      playbackRef.current = () => {};
     };
   }, [src]);
 
-  useEffect(() => {
-    if (paused) finishRef.current('paused');
-    else if (!waitForView) startRef.current();
-  }, [paused, waitForView]);
+  useEffect(() => { playbackRef.current(); }, [paused, active, waitForView]);
 
-  return (
+  return <>
     <div className="pixel-portrait" ref={rootRef} key={src}>
       <img ref={imageRef} className="pixel-portrait__image" src={src} alt="Sreenivasulu Dasari" loading="eager" decoding="async" fetchPriority="high" />
-      <canvas ref={canvasRef} className="pixel-portrait__canvas" aria-hidden="true" hidden />
     </div>
-  );
+    {typeof document !== 'undefined' && createPortal(
+      <canvas ref={canvasRef} className="pixel-portrait__canvas" aria-hidden="true" hidden />,
+      document.body,
+      `canvas:${src}`,
+    )}
+  </>;
 }

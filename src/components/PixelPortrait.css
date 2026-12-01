@@ -19,7 +19,8 @@
   object-position: 50% 100%;
 }
 .pixel-portrait__canvas {
-  position: absolute;
+  position: fixed;
+  z-index: 80;
   inset: 0;
   display: block;
   width: 100%;
