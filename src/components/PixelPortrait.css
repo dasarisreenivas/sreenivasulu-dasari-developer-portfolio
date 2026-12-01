@@ -5,32 +5,27 @@
   margin: 22px auto 18px;
   overflow: hidden;
   isolation: isolate;
-  border: 1px solid #71647c;
-  border-radius: 16px;
-  background: #1a191e;
-  box-shadow: 0 20px 60px #00000024;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 87%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 87%, transparent 100%);
 }
-.pixel-portrait__media {
+.pixel-portrait__image {
   position: absolute;
-  inset: 0;
-  transform: scale(var(--portrait-scale, 1));
-  transform-origin: 50% 50%;
+  inset: 3% 5%;
+  display: block;
+  width: 90%;
+  height: 94%;
+  opacity: 0;
+  object-fit: contain;
+  object-position: 50% 100%;
 }
-.pixel-portrait[data-revealing="true"] .pixel-portrait__media { will-change: transform; }
-.pixel-portrait__image,
 .pixel-portrait__canvas {
   position: absolute;
   inset: 0;
   display: block;
   width: 100%;
   height: 100%;
+  pointer-events: none;
 }
-.pixel-portrait__image {
-  visibility: hidden;
-  object-fit: cover;
-  object-position: 50% 44%;
-}
-.pixel-portrait__canvas { pointer-events: none; }
 .pixel-portrait__canvas[hidden] { display: none; }
 @media (max-width: 600px) {
   .pixel-portrait { width: min(100%, 380px); margin-block: 18px 16px; }
