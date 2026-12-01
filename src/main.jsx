@@ -17,18 +17,36 @@ function Reveal({ children, className = '', delay = 0, paused }) {
   return <motion.div className={className} initial={paused ? false : { opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.08 }} transition={{ duration: paused ? 0 : 0.55, delay, ease: [0.22, 1, 0.36, 1] }}>{children}</motion.div>;
 }
 
+function OrigamiFlap({ unfold, corner, ratio }) {
+  const firstPair = corner === 'top-left' || corner === 'bottom-right';
+  const start = firstPair ? 0.06 : 0.2;
+  const end = firstPair ? 0.68 : 0.82;
+  const angle = useTransform(unfold, [start, end], [corner.startsWith('top') ? -176 : 176, 0]);
+  const transform = useTransform(angle, value => `rotate3d(1, ${firstPair ? -ratio : ratio}, 0, ${value}deg)`);
+  const backgroundColor = useTransform(unfold, [start, (start + end) / 2, end], ['#b6a6ce', '#68616f', '#24252b']);
+  return <motion.div className={`origami-flap origami-${corner}`} style={{ transform }}>
+    <motion.span className="origami-face" style={{ backgroundColor }}/>
+  </motion.div>;
+}
+
 function ProjectDialog({ project, onClose, paused }) {
   const ref = useRef(null);
   const closeButton = useRef(null);
   const [closing, setClosing] = useState(false);
+  const [ratio, setRatio] = useState(1);
   const unfold = useMotionValue(paused ? 1 : 0);
-  const clipPath = useTransform(unfold, value => `inset(0 0 ${(1 - value) * 100}% 0 round 17px)`);
-  const curlTop = useTransform(unfold, [0, 1], ['0%', '100%']);
-  const curlOpacity = useTransform(unfold, [0, 0.035, 0.88, 1], [0, 1, 1, 0]);
-  const rotateX = useTransform(unfold, [0, 1], [-10, 0]);
-  const opacity = useTransform(unfold, [0, 0.035, 1], [0, 1, 1]);
+  const scale = useTransform(unfold, [0, 0.15, 0.82, 1], [0.22, 0.5, 0.97, 1]);
+  const rotateZ = useTransform(unfold, [0, 0.82, 1], [-14, -1, 0]);
+  const rotateX = useTransform(unfold, [0, 1], [16, 0]);
+  const opacity = useTransform(unfold, [0, 0.07, 1], [0, 1, 1]);
+  const contentOpacity = useTransform(unfold, [0.78, 0.98], [0, 1]);
+  const paperOpacity = useTransform(unfold, [0, 0.86, 1], [1, 1, 0]);
   useEffect(() => {
     ref.current.showModal();
+    const observer = new ResizeObserver(() => {
+      setRatio(ref.current.clientHeight / ref.current.clientWidth);
+    });
+    observer.observe(ref.current);
     const root = document.documentElement;
     const previousRootOverflow = root.style.overflow;
     const previousBodyOverflow = document.body.style.overflow;
@@ -38,6 +56,7 @@ function ProjectDialog({ project, onClose, paused }) {
     root.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
     return () => {
+      observer.disconnect();
       root.style.overflow = previousRootOverflow;
       document.body.style.overflow = previousBodyOverflow;
       document.body.style.paddingRight = previousPadding;
@@ -52,8 +71,8 @@ function ProjectDialog({ project, onClose, paused }) {
     }
     if (paused) { unfold.set(1); finish(); return; }
     const animation = animate(unfold, closing ? 0 : 1, {
-      duration: closing ? 0.64 : 0.86,
-      ease: [0.4, 0, 0.2, 1],
+      duration: closing ? 0.95 : 1.15,
+      ease: [0.3, 0, 0.2, 1],
       onComplete: finish,
     });
     return () => animation.stop();
@@ -68,12 +87,12 @@ function ProjectDialog({ project, onClose, paused }) {
     aria-labelledby="project-dialog-title"
     data-closing={closing}
     data-static={paused}
-    style={{ clipPath, opacity, rotateX, transformPerspective: 1400, transformOrigin: '50% 0%' }}
+    style={{ scale, rotateZ, rotateX, opacity, transformPerspective: 1800 }}
     onCancel={event => { event.preventDefault(); requestClose(); }}
     onClose={onClose}
     onClick={event => { if (event.target === event.currentTarget) requestClose(); }}
   >
-    <div className="dialog-scroll">
+    <motion.div className="dialog-scroll" style={{ opacity: contentOpacity }}>
     <div className="dialog-body">
       <div className="dialog-top"><span className="eyebrow">{project.category} / {project.date}</span><button ref={closeButton} autoFocus className="icon-button" aria-label="Close project details" onClick={requestClose}><X size={21}/></button></div>
       <h2 id="project-dialog-title">{project.fullName || project.name}</h2>
@@ -84,8 +103,11 @@ function ProjectDialog({ project, onClose, paused }) {
       {project.note && <p className="research-note">{project.note}</p>}
       <a className="button button-lime" href={project.github} target="_blank" rel="noreferrer"><Github size={18}/> Explore the source</a>
     </div>
-    </div>
-    <motion.span className="paper-curl" aria-hidden="true" style={{ top: curlTop, opacity: curlOpacity }}/>
+    </motion.div>
+    <motion.div className="origami-paper" aria-hidden="true" style={{ opacity: paperOpacity }}>
+      <span className="origami-center"/>
+      {['top-left', 'bottom-right', 'top-right', 'bottom-left'].map(corner => <OrigamiFlap key={corner} unfold={unfold} corner={corner} ratio={ratio}/>)}
+    </motion.div>
   </motion.dialog>;
 }
 
