@@ -1,16 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { animate, motion, MotionConfig, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
-import { Github, Linkedin, Mail, Download, Copy, Check, Menu, X, Code2, Layers3, Sparkles, GraduationCap, Trophy, Phone, Pause, Play, Plus, Heart, FileText } from 'lucide-react';
+import { Github, Linkedin, Mail, Download, Copy, Check, X, Code2, Layers3, Sparkles, GraduationCap, Trophy, Phone, Pause, Play, Plus, Heart, FileText } from 'lucide-react';
 import SpotlightCard from './components/reactbits/SpotlightCard.jsx';
 import Magnet from './components/reactbits/Magnet.jsx';
 import DecryptedText from './components/reactbits/DecryptedText.jsx';
 import NeuralSculpture from './components/NeuralSculpture.jsx';
 import ProjectVisual from './components/ProjectVisual.jsx';
+import Navigation from './components/Navigation.jsx';
 import { profile, projects, skillGroups, education, coursework, filterProjects } from './content.js';
 import './styles.css';
 
-const sections = [['work', 'Work'], ['about', 'About'], ['toolkit', 'Toolkit'], ['journey', 'Journey']];
 const skillIcons = { code: Code2, layers: Layers3, sparkles: Sparkles };
 
 function Reveal({ children, className = '', delay = 0, paused }) {
@@ -115,31 +115,13 @@ function App() {
   const reducedMotion = useReducedMotion();
   const [manualPause, setManualPause] = useState(false);
   const paused = Boolean(reducedMotion || manualPause);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [active, setActive] = useState('');
   const [category, setCategory] = useState('All work');
   const [selected, setSelected] = useState(null);
   const [copyState, setCopyState] = useState('');
-  const menuButton = useRef(null);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(entries => {
-      entries.forEach(entry => { if (entry.isIntersecting) setActive(entry.target.id); });
-    }, { rootMargin: '-15% 0px -65% 0px' });
-    document.querySelectorAll('main > section[id]').forEach(section => observer.observe(section));
-    return () => observer.disconnect();
-  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.paused = String(paused);
   }, [paused]);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    function onKey(event) { if (event.key === 'Escape') { setMenuOpen(false); menuButton.current?.focus(); } }
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [menuOpen]);
 
   useEffect(() => {
     if (!copyState) return;
@@ -155,16 +137,7 @@ function App() {
   const visibleProjects = filterProjects(category);
   return <MotionConfig reducedMotion="user">
     <a href="#main" className="skip-link">Skip to content</a>
-    <header className="header">
-      <div className="nav-shell">
-        <a className="wordmark" href="#home" aria-label="Sreenivasulu Dasari, home" onClick={() => setMenuOpen(false)}><span className="monogram">sd<span>.</span></span><span className="wordmark-name">Sreenivasulu<br/><span>Dasari</span></span></a>
-        <nav className={menuOpen ? 'main-nav is-open' : 'main-nav'} id="main-navigation" aria-label="Main navigation">
-          {sections.map(([id, label]) => <a key={id} href={`#${id}`} className={active === id ? 'active' : ''} aria-current={active === id ? 'location' : undefined} onClick={() => setMenuOpen(false)}>{label}</a>)}
-          <a href="#contact" className="mobile-contact" onClick={() => setMenuOpen(false)}>Let’s talk</a>
-        </nav>
-        <div className="nav-actions"><a href="#contact" className="button nav-contact">Let’s talk <Mail size={16}/></a><button className="icon-button menu-toggle" ref={menuButton} aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={menuOpen} aria-controls="main-navigation" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X/> : <Menu/>}</button></div>
-      </div>
-    </header>
+    <Navigation paused={paused}/>
 
     <main id="main">
       <section className="hero wrap" id="home">
