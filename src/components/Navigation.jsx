@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { motion, useMotionValue, useTransform } from 'motion/react';
+import { motion } from 'motion/react';
 import { Layers3, Fingerprint, Braces, Route, Mail } from 'lucide-react';
 import NavigationMark from './NavigationMark.jsx';
 import NavigationMenu from './NavigationMenu.jsx';
@@ -20,10 +20,7 @@ export default function Navigation({ paused, visible = true }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const brand = useRef(null);
   const menuButton = useRef(null);
-  const progress = useMotionValue(0);
-  const marker = useTransform(progress, [0, 1], ['0%', '100%']);
   const highlighted = preview || active;
-  const currentLabel = items.find(item => item.id === active)?.label || (active === 'contact' ? 'Let’s talk' : 'The beginning');
 
   useEffect(() => {
     let frame = 0;
@@ -38,7 +35,6 @@ export default function Navigation({ paused, visible = true }) {
       if (distance > 0 && window.scrollY >= distance - 4) current = 'contact';
       setActive(current);
       setScrolled(window.scrollY > 32);
-      progress.set(distance > 0 ? Math.max(0, Math.min(1, window.scrollY / distance)) : 0);
     }
     function schedule() { if (!frame) frame = requestAnimationFrame(update); }
     update();
@@ -49,7 +45,7 @@ export default function Navigation({ paused, visible = true }) {
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', schedule);
     };
-  }, [progress]);
+  }, []);
 
   const closeMenu = useCallback(destination => {
     setMenuOpen(false);
@@ -91,7 +87,6 @@ export default function Navigation({ paused, visible = true }) {
               <span className="nav-ribbon-label"><Icon size={16} strokeWidth={1.7}/><span>{label}</span></span>
             </a>)}
           </nav>
-          <div className="nav-readout" aria-hidden="true"><span>{currentLabel}</span><span className="nav-reading-track"><motion.i style={{ scaleX: progress }}/><motion.b style={{ left: marker }}/></span><span className="nav-readout-end">SD</span></div>
         </div>
 
         <div className="nav-end">
