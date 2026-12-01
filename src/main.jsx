@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { motion, MotionConfig, useReducedMotion } from 'motion/react';
+import { animate, motion, MotionConfig, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
 import { Github, Linkedin, Mail, Download, Copy, Check, Menu, X, Code2, Layers3, Sparkles, GraduationCap, Trophy, Phone, Pause, Play, Plus, Heart, FileText } from 'lucide-react';
 import SpotlightCard from './components/reactbits/SpotlightCard.jsx';
 import Magnet from './components/reactbits/Magnet.jsx';
@@ -19,7 +19,14 @@ function Reveal({ children, className = '', delay = 0, paused }) {
 
 function ProjectDialog({ project, onClose, paused }) {
   const ref = useRef(null);
+  const closeButton = useRef(null);
   const [closing, setClosing] = useState(false);
+  const unfold = useMotionValue(paused ? 1 : 0);
+  const clipPath = useTransform(unfold, value => `inset(0 0 ${(1 - value) * 100}% 0 round 17px)`);
+  const curlTop = useTransform(unfold, [0, 1], ['0%', '100%']);
+  const curlOpacity = useTransform(unfold, [0, 0.035, 0.88, 1], [0, 1, 1, 0]);
+  const rotateX = useTransform(unfold, [0, 1], [-10, 0]);
+  const opacity = useTransform(unfold, [0, 0.035, 1], [0, 1, 1]);
   useEffect(() => {
     ref.current.showModal();
     const root = document.documentElement;
@@ -36,6 +43,21 @@ function ProjectDialog({ project, onClose, paused }) {
       document.body.style.paddingRight = previousPadding;
     };
   }, [project]);
+  useEffect(() => {
+    function finish() {
+      if (closing) ref.current?.close();
+      else if (document.activeElement === ref.current || document.activeElement?.classList.contains('dialog-scroll')) {
+        closeButton.current?.focus({ preventScroll: true });
+      }
+    }
+    if (paused) { unfold.set(1); finish(); return; }
+    const animation = animate(unfold, closing ? 0 : 1, {
+      duration: closing ? 0.64 : 0.86,
+      ease: [0.4, 0, 0.2, 1],
+      onComplete: finish,
+    });
+    return () => animation.stop();
+  }, [closing, paused, unfold]);
   function requestClose() {
     if (paused) ref.current.close();
     else setClosing(true);
@@ -46,16 +68,14 @@ function ProjectDialog({ project, onClose, paused }) {
     aria-labelledby="project-dialog-title"
     data-closing={closing}
     data-static={paused}
-    initial={paused ? false : { opacity: 0, scale: 0.96, y: 24 }}
-    animate={closing ? { opacity: 0, scale: 0.97, y: 16 } : { opacity: 1, scale: 1, y: 0 }}
-    transition={{ duration: paused ? 0 : closing ? 0.18 : 0.32, ease: [0.22, 1, 0.36, 1] }}
-    onAnimationComplete={() => { if (closing) ref.current?.close(); }}
+    style={{ clipPath, opacity, rotateX, transformPerspective: 1400, transformOrigin: '50% 0%' }}
     onCancel={event => { event.preventDefault(); requestClose(); }}
     onClose={onClose}
     onClick={event => { if (event.target === event.currentTarget) requestClose(); }}
   >
+    <div className="dialog-scroll">
     <div className="dialog-body">
-      <div className="dialog-top"><span className="eyebrow">{project.category} / {project.date}</span><button autoFocus className="icon-button" aria-label="Close project details" onClick={requestClose}><X size={21}/></button></div>
+      <div className="dialog-top"><span className="eyebrow">{project.category} / {project.date}</span><button ref={closeButton} autoFocus className="icon-button" aria-label="Close project details" onClick={requestClose}><X size={21}/></button></div>
       <h2 id="project-dialog-title">{project.fullName || project.name}</h2>
       <p className="dialog-lead">{project.overview}</p>
       <div className="dialog-visual"><ProjectVisual kind={project.id}/><span className="concept-label">Concept visual</span></div>
@@ -64,6 +84,8 @@ function ProjectDialog({ project, onClose, paused }) {
       {project.note && <p className="research-note">{project.note}</p>}
       <a className="button button-lime" href={project.github} target="_blank" rel="noreferrer"><Github size={18}/> Explore the source</a>
     </div>
+    </div>
+    <motion.span className="paper-curl" aria-hidden="true" style={{ top: curlTop, opacity: curlOpacity }}/>
   </motion.dialog>;
 }
 
