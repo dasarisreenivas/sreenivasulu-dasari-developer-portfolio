@@ -108,7 +108,7 @@ export default function Hero({ paused, stage, onStageChange }) {
           <div className="hero-eyebrow hero-support"><span className="small-spark" aria-hidden="true">✳</span><span>ASPIRING AI & FULL STACK DEVELOPER</span></div>
           <div className="hero-headline-slot" ref={headlineSlot}>
             <motion.div className="hero-headline-motion" initial={false}
-              animate={{ x: centered ? center?.headline.x || 0 : 0, y: centered ? center?.headline.y || 0 : 0, opacity: !center && !settled ? 0 : stage === 'assembling' ? 0.18 : 1, scale: centered ? (center?.headlineScale || 1) * (stage === 'assembling' ? 0.98 : 1) : 1 }}
+              animate={{ x: centered ? center?.headline.x || 0 : 0, y: centered ? center?.headline.y || 0 : 0, opacity: !center && !settled ? 0 : 1, scale: centered ? (center?.headlineScale || 1) * (stage === 'assembling' ? 0.98 : 1) : 1 }}
               transition={{ x: travel, y: travel, opacity: blend, scale: stage === 'backdrop' ? { duration: 0 } : blend }}
               onAnimationComplete={() => { if (stage === 'settling') onStageChange(current => current === 'settling' ? 'ready' : current); }}>
               <HeroHeadline headlineRef={headline} active={Boolean(center) && stage === 'backdrop'} paused={paused || settled} onComplete={headlineComplete}/>
