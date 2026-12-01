@@ -77,7 +77,7 @@ export default function PixelPortrait({ src, paused = false }) {
       frame = 0;
       if (disposed || finished) return;
       if (pausedRef.current || reduced.matches) { finish(); return; }
-      progress = Math.min(1, (now - startTime) / 2800);
+      progress = Math.min(1, (now - startTime) / 1000);
       try { draw(progress); } catch { finish(); return; }
       if (progress === 1) finish();
       else frame = requestAnimationFrame(tick);
