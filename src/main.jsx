@@ -4,8 +4,7 @@ import { animate, motion, MotionConfig, useMotionValue, useReducedMotion, useTra
 import { Github, Linkedin, Mail, Download, Copy, Check, X, Code2, Layers3, Sparkles, GraduationCap, Trophy, Phone, Pause, Play, Plus, Heart, FileText } from 'lucide-react';
 import SpotlightCard from './components/reactbits/SpotlightCard.jsx';
 import Magnet from './components/reactbits/Magnet.jsx';
-import DecryptedText from './components/reactbits/DecryptedText.jsx';
-import PixelPortrait from './components/PixelPortrait.jsx';
+import Hero from './components/Hero.jsx';
 import ProjectVisual from './components/ProjectVisual.jsx';
 import Navigation from './components/Navigation.jsx';
 import { profile, projects, skillGroups, education, coursework, filterProjects } from './content.js';
@@ -146,6 +145,11 @@ function App() {
   const reducedMotion = useReducedMotion();
   const [manualPause, setManualPause] = useState(false);
   const paused = Boolean(reducedMotion || manualPause);
+  const [heroStage, setHeroStage] = useState(() => {
+    const atHome = !window.location.hash || window.location.hash === '#home';
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return atHome && !reduced && window.scrollY <= 24 ? 'assembling' : 'ready';
+  });
   const [category, setCategory] = useState('All work');
   const [selected, setSelected] = useState(null);
   const [copyState, setCopyState] = useState('');
@@ -168,22 +172,10 @@ function App() {
   const visibleProjects = filterProjects(category);
   return <MotionConfig reducedMotion="user">
     <a href="#main" className="skip-link">Skip to content</a>
-    <Navigation paused={paused}/>
+    <Navigation paused={paused} visible={heroStage !== 'assembling'}/>
 
     <main id="main">
-      <section className="hero wrap" id="home">
-        <div className="hero-main">
-          <div className="hero-copy">
-            <div className="hero-eyebrow"><span className="small-spark" aria-hidden="true">✳</span>{paused ? <span>ASPIRING AI & FULL STACK DEVELOPER</span> : <DecryptedText text="ASPIRING AI & FULL STACK DEVELOPER" animateOn="view" speed={28} maxIterations={6} characters="ABCDEFGHIJKLMNOPQRSTUVWXYZ"/>}</div>
-            <h1>Building things<br/>that <span className="hero-think">think<span className="lime-period">.</span></span></h1>
-            <p className="hero-intro">Hey, I’m <strong>Sreenivasulu Dasari.</strong><br/>I connect full stack engineering with AI to turn<br className="desktop-break"/> complex problems into useful experiences.</p>
-            <div className="hero-actions"><Magnet padding={24} magnetStrength={5} maxOffset={6} disabled={paused}><a className="button button-lime" href="#work">Explore my work <Layers3 size={18}/></a></Magnet><a className="button button-outline" href={profile.resume} download><Download size={18}/> Résumé</a></div>
-            <div className="hero-socials"><a href={profile.github} target="_blank" rel="noreferrer"><Github size={17}/> GitHub</a><span className="social-divider"/><a href={profile.linkedin} target="_blank" rel="noreferrer"><Linkedin size={17}/> LinkedIn</a><span className="hero-location"><GraduationCap size={15}/> AI & ML · Mohan Babu University</span></div>
-          </div>
-          <div className="hero-art"><div className="art-topline"><span>LOGIC MEETS CURIOSITY</span><Sparkles size={16}/></div><PixelPortrait src="/images/sreenivasulu-dasari-cutout.png" paused={paused}/><div className="art-caption"><span>Always learning. Always building.</span><span className="tiny-plus" aria-hidden="true">+</span></div></div>
-        </div>
-        <div className="hero-bottom"><span className="hero-footnote">A little engineering.<br/><span>A lot of possibility.</span></span><div className="hero-proof"><span><strong>9.35</strong> B.Tech CGPA</span><span><strong>3</strong> Featured projects</span><span><strong>AI + Web</strong> One curious mind</span></div><a href="#work" className="scroll-link">Scroll to explore <span className="scroll-track" aria-hidden="true"><i/></span></a></div>
-      </section>
+      <Hero paused={paused} stage={heroStage} onStageChange={setHeroStage}/>
 
       <div className="discipline-strip" aria-hidden="true"><div className="wrap discipline-inner"><span>FULL STACK DEVELOPMENT</span><i>✳</i><span>ARTIFICIAL INTELLIGENCE</span><i>✳</i><span>CREATIVE PROBLEM SOLVING</span><i>✳</i><span>CONTINUOUS LEARNING</span></div></div>
 

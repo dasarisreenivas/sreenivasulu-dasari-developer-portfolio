@@ -1,14 +1,19 @@
 import { useEffect, useRef } from 'react';
 import './PixelPortrait.css';
 
-export default function PixelPortrait({ src, paused = false }) {
+export default function PixelPortrait({ src, paused = false, waitForView = true, onComplete }) {
   const rootRef = useRef(null);
   const imageRef = useRef(null);
   const canvasRef = useRef(null);
   const finishedSource = useRef(null);
   const pausedRef = useRef(paused);
+  const waitForViewRef = useRef(waitForView);
+  const onCompleteRef = useRef(onComplete);
   const finishRef = useRef(() => {});
+  const startRef = useRef(() => {});
   pausedRef.current = paused;
+  waitForViewRef.current = waitForView;
+  onCompleteRef.current = onComplete;
 
   useEffect(() => {
     const root = rootRef.current;
@@ -38,14 +43,17 @@ export default function PixelPortrait({ src, paused = false }) {
     image.style.opacity = '0';
     canvas.hidden = true;
 
-    function finish() {
-      if (!ready || disposed) return;
+    function finish(reason) {
+      if (!ready || disposed || finished) return;
       cancelAnimationFrame(frame);
       frame = 0;
       finished = true;
-      finishedSource.current = src;
       image.style.opacity = '1';
       canvas.hidden = true;
+      if (finishedSource.current !== src) {
+        finishedSource.current = src;
+        onCompleteRef.current?.({ animated: reason === 'assembled', reason });
+      }
     }
     finishRef.current = finish;
 
@@ -76,20 +84,22 @@ export default function PixelPortrait({ src, paused = false }) {
     function tick(now) {
       frame = 0;
       if (disposed || finished) return;
-      if (pausedRef.current || reduced.matches) { finish(); return; }
+      if (pausedRef.current) { finish('paused'); return; }
+      if (reduced.matches) { finish('reduced-motion'); return; }
       progress = Math.min(1, (now - startTime) / 1000);
-      try { draw(progress); } catch { finish(); return; }
-      if (progress === 1) finish();
+      try { draw(progress); } catch { finish('canvas-error'); return; }
+      if (progress === 1) finish('assembled');
       else frame = requestAnimationFrame(tick);
     }
 
     function start() {
-      if (!ready || !visible || started || finished || disposed) return;
+      if (!ready || (waitForViewRef.current && !visible) || !width || !height || started || finished || disposed) return;
       started = true;
       intersection?.disconnect();
       startTime = performance.now();
       frame = requestAnimationFrame(tick);
     }
+    startRef.current = start;
 
     function resize() {
       if (finished) return;
@@ -136,7 +146,8 @@ export default function PixelPortrait({ src, paused = false }) {
           };
         });
         draw(progress);
-      } catch { finish(); }
+        start();
+      } catch { finish('canvas-error'); }
     }
 
     async function load() {
@@ -145,10 +156,10 @@ export default function PixelPortrait({ src, paused = false }) {
       try { await image.decode(); } catch { /* A loaded image can still be drawn if decode is unsupported. */ }
       if (disposed) return;
       ready = true;
-      if (!context || !sheetContext || pausedRef.current || reduced.matches || finishedSource.current === src) {
-        finish();
-        return;
-      }
+      if (finishedSource.current === src) { finish('already-complete'); return; }
+      if (pausedRef.current) { finish('paused'); return; }
+      if (reduced.matches) { finish('reduced-motion'); return; }
+      if (!context || !sheetContext) { finish('canvas-unavailable'); return; }
       resize();
       if (finished) return;
       // Keep the complete photo invisible until every transparent tile has landed.
@@ -157,11 +168,11 @@ export default function PixelPortrait({ src, paused = false }) {
     }
 
     function preferenceChange() {
-      if (reduced.matches) finish();
+      if (reduced.matches) finish('reduced-motion');
     }
     function error() {
       ready = true;
-      finish();
+      finish('image-error');
     }
     const intersection = 'IntersectionObserver' in window
       ? new IntersectionObserver(([entry]) => { visible = entry.isIntersecting && entry.intersectionRatio >= 0.4; start(); }, { threshold: 0.4 })
@@ -172,7 +183,7 @@ export default function PixelPortrait({ src, paused = false }) {
     image.addEventListener('load', load);
     image.addEventListener('error', error);
     reduced.addEventListener('change', preferenceChange);
-    if (image.complete) image.naturalWidth ? load() : error();
+    if (image.complete) image.naturalWidth ? load() : queueMicrotask(error);
 
     return () => {
       disposed = true;
@@ -183,10 +194,14 @@ export default function PixelPortrait({ src, paused = false }) {
       image.removeEventListener('error', error);
       reduced.removeEventListener('change', preferenceChange);
       finishRef.current = () => {};
+      startRef.current = () => {};
     };
   }, [src]);
 
-  useEffect(() => { if (paused) finishRef.current(); }, [paused]);
+  useEffect(() => {
+    if (paused) finishRef.current('paused');
+    else if (!waitForView) startRef.current();
+  }, [paused, waitForView]);
 
   return (
     <div className="pixel-portrait" ref={rootRef} key={src}>

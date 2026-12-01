@@ -13,7 +13,7 @@ const items = [
 ];
 const sectionIds = ['home', ...items.map(item => item.id), 'contact'];
 
-export default function Navigation({ paused }) {
+export default function Navigation({ paused, visible = true }) {
   const [active, setActive] = useState('home');
   const [preview, setPreview] = useState(null);
   const [scrolled, setScrolled] = useState(false);
@@ -76,7 +76,7 @@ export default function Navigation({ paused }) {
   }, [menuOpen]);
 
   return <>
-    <motion.header className="folio-nav" data-scrolled={scrolled} initial={paused ? false : { opacity: 0, y: -18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: paused ? 0 : 0.5 }}>
+    <motion.header className="folio-nav" data-scrolled={scrolled} inert={!visible} aria-hidden={!visible} initial={paused ? false : { opacity: 0, y: -18 }} animate={{ opacity: visible ? 1 : 0, y: visible ? 0 : -18 }} transition={{ duration: paused ? 0 : 0.5 }}>
       <div className="folio-nav-inner">
         <a ref={brand} className="nav-identity" href="#home" aria-label="Sreenivasulu Dasari, home">
           <span className="nav-mark-wrap"><NavigationMark/></span>
