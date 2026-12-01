@@ -2,14 +2,14 @@ import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import './PixelPortrait.css';
 
-export default function PixelPortrait({ src, paused = false, active = true, waitForView = true, onComplete }) {
+export default function PixelPortrait({ src, paused = false, active = true, waitForView = true, onProgress, onComplete }) {
   const rootRef = useRef(null);
   const imageRef = useRef(null);
   const canvasRef = useRef(null);
   const finishedSource = useRef(null);
-  const propsRef = useRef({ paused, active, waitForView, onComplete });
+  const propsRef = useRef({ paused, active, waitForView, onProgress, onComplete });
   const playbackRef = useRef(() => {});
-  propsRef.current = { paused, active, waitForView, onComplete };
+  propsRef.current = { paused, active, waitForView, onProgress, onComplete };
 
   useEffect(() => {
     const root = rootRef.current;
@@ -56,6 +56,8 @@ export default function PixelPortrait({ src, paused = false, active = true, wait
       image.style.opacity = '1';
       canvas.hidden = true;
       canvas.style.opacity = '0';
+      progress = 1;
+      propsRef.current.onProgress?.(1);
       if (finishedSource.current !== src) {
         finishedSource.current = src;
         propsRef.current.onComplete?.({ animated: reason === 'assembled', reason });
@@ -71,7 +73,7 @@ export default function PixelPortrait({ src, paused = false, active = true, wait
       context.clearRect(0, 0, viewWidth, viewHeight);
       canvas.style.opacity = String(smooth(clamp(amount / 0.07)));
       // All tiles are stationary now; paint the same masked photo without tile sampling seams.
-      if (amount >= 0.88) {
+      if (amount >= 1) {
         context.drawImage(sheet, 0, 0, sheet.width, sheet.height, target.left, target.top, target.width, target.height);
         return;
       }
@@ -109,12 +111,16 @@ export default function PixelPortrait({ src, paused = false, active = true, wait
       progress = Math.min(1, (now - startTime) / 1150);
       try { draw(progress); } catch { finish('canvas-error'); return; }
       if (progress === 1) finish('assembled');
-      else frame = requestAnimationFrame(tick);
+      else {
+        propsRef.current.onProgress?.(progress);
+        frame = requestAnimationFrame(tick);
+      }
     }
 
     function start() {
       if (!ready || !propsRef.current.active || (propsRef.current.waitForView && !visible && !started)
         || !width || !height || frame || finished || disposed) return;
+      if (!started) propsRef.current.onProgress?.(0);
       started = true;
       intersection?.disconnect();
       startTime = performance.now() - progress * 1150;
@@ -189,13 +195,14 @@ export default function PixelPortrait({ src, paused = false, active = true, wait
             const edge = anchors[index % 12];
             const u = edge ? 0.06 + edge[0] * 0.88 + (r - 0.5) * 0.06 : ((index % 9) + r) / 9;
             const v = edge ? 0.06 + edge[1] * 0.88 + (s - 0.5) * 0.06 : ((Math.floor(index / 9) % 7) + s) / 7;
+            const delay = random(index, 6) * 0.1;
             tiles.push({
               x: left / dpr, y: top / dpr, w: (right - left) / dpr, h: (bottom - top) / dpr,
               u, v, rotation: (random(index, 3) - 0.5) * 0.7,
               scale: 0.6 + random(index, 4) * 0.3,
               bend: (random(index, 5) - 0.5) * 0.32,
-              delay: random(index, 6) * 0.1,
-              duration: 0.73 + random(index, 7) * 0.05,
+              delay,
+              duration: 1 - delay,
             });
           }
         }

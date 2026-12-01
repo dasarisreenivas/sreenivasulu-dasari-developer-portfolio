@@ -1,0 +1,3 @@
+.hero-headline-word { display: inline-block; white-space: nowrap; }
+.hero-headline-letter { display: inline-block; transform-origin: 50% 65%; }
+.hero-headline[data-running='true'] .hero-headline-letter { will-change: transform, opacity; }
